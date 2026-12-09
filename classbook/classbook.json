@@ -1,0 +1,30 @@
+{
+  "title": "Agent 开发",
+  "subtitle": "从回答到执行 · 首课互动版",
+  "description": "理解控制权、工具反馈和受控循环，完成首课思考题并提交学习反馈。",
+  "brand": [
+    "Agent",
+    "学习手册"
+  ],
+  "credit_short": [
+    "open classbook",
+    "Agent 开发"
+  ],
+  "avatar": "✦",
+  "author": "Eanam",
+  "key": "eanam-agent-development-v1",
+  "lang": "zh-CN",
+  "languages": {},
+  "palette": {},
+  "units": [
+    {
+      "id": "01",
+      "name": "从回答到执行",
+      "part": "",
+      "color": "#7a61cc",
+      "status": "ready",
+      "folder": "01. 从回答到执行",
+      "blurb": "控制权、工具反馈、受控循环与首课作答"
+    }
+  ]
+}

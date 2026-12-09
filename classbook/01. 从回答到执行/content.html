@@ -1,0 +1,88 @@
+<section class="lesson" data-title="1. 先看控制权在哪里" data-short="1. 先看控制权在哪里" data-badge="CONCEPT" data-time="3 min" data-level="Beginner" data-sub="模型是否参与决定执行路径，是区分三种设计的关键。"><aside class="side-src" hidden><div class="s-text"><p>以录音转写生成待办为例，观察系统如何从回答走向执行。</p></div><div class="s-key">模型是否参与决定执行路径，是区分三种设计的关键。</div><ul class="s-learn"><li>能用自己的话解释本节机制</li></ul></aside><div class="prose"><p>假设你要开发一个助手：读取一份录音转写，提取待办，再保存到任务系统。</p>
+<p>你可以采用三种设计：</p>
+<table>
+<thead>
+<tr>
+<th>设计</th>
+<th>执行方式</th>
+<th>谁决定下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通模型调用</td>
+<td>把转写交给模型，得到待办文本</td>
+<td>程序决定调用后结束</td>
+</tr>
+<tr>
+<td>固定工作流</td>
+<td>读取转写 → 模型提取 → 校验 → 保存</td>
+<td>程序预先写好的流程</td>
+</tr>
+<tr>
+<td>Agent 循环</td>
+<td>模型根据当前信息选择读取、查询、保存或结束，工具结果返回后再决策</td>
+<td>模型在程序允许的范围内动态选择</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键区别是模型是否参与决定执行路径。</strong> 加了聊天界面、接了多个工具，都不自动意味着需要 Agent；固定工作流也可以使用模型和工具。</p>
+<blockquote>
+<p>本课采用一个工程上的定义：Agent 是让模型依据目标与当前观察，在受控循环中选择动作，并利用执行结果继续决策的系统。业界术语并不完全统一，判断具体系统时应查看实际控制流程。</p>
+</blockquote>
+<p>当输入稳定、步骤明确时，固定流程通常更容易测试。只有当下一步依赖运行中发现的信息时，动态决策才带来明显价值。例如：同名项目有多个，需要进一步查询归属，才能判断任务应放在哪里。</p></div></section>
+<section class="lesson" data-title="2. 模型提出动作，程序执行动作" data-short="2. 模型提出动作，程序执行动作" data-badge="CONCEPT" data-time="3 min" data-level="Beginner" data-sub="模型提出动作，运行时校验并执行，工具返回结果。"><aside class="side-src" hidden><div class="s-text"><p>以录音转写生成待办为例，观察系统如何从回答走向执行。</p></div><div class="s-key">模型提出动作，运行时校验并执行，工具返回结果。</div><ul class="s-learn"><li>能用自己的话解释本节机制</li></ul></aside><div class="prose"><p>工具调用不是模型自己连接数据库。模型生成类似这样的结构化请求：</p>
+<pre><code class="language-json">{&quot;name&quot;: &quot;search_project&quot;, &quot;arguments&quot;: {&quot;keyword&quot;: &quot;录音助手&quot;}}
+</code></pre>
+<p>你的程序负责检查工具名、参数和权限，实际调用函数，再把结果交回模型。真实 API 中还需要保留工具调用 ID 等协议字段，用于将结果对应到请求。</p>
+<p>这意味着系统至少有三个角色：</p>
+<ul>
+<li><strong>模型</strong>：根据目标与上下文选择动作，或提出最终答复。</li>
+<li><strong>工具</strong>：执行具体操作，例如查询项目或创建任务。</li>
+<li><strong>运行时程序</strong>：管理循环、保存状态、执行校验，并落实权限和预算。</li>
+</ul>
+<p>模型输出「已保存」只是一句话。判断保存成功，应查看工具执行结果及必要的系统记录。</p></div></section>
+<section class="lesson" data-title="3. 用一段轨迹看清反馈" data-short="3. 用一段轨迹看清反馈" data-badge="CONCEPT" data-time="3 min" data-level="Beginner" data-sub="工具结果必须进入下一次决策。"><aside class="side-src" hidden><div class="s-text"><p>以录音转写生成待办为例，观察系统如何从回答走向执行。</p></div><div class="s-key">工具结果必须进入下一次决策。</div><ul class="s-learn"><li>能用自己的话解释本节机制</li></ul></aside><div class="prose"><p>用户请求：「把转写里的发布待办保存到录音助手项目。」</p>
+<pre><code class="language-text">模型：调用 search_project(&quot;录音助手&quot;)
+工具：返回两个项目：个人实验项目 P1、团队生产项目 P2
+模型：信息不足，向用户询问应选择哪个项目
+用户：团队生产项目
+模型：提出 create_task(project_id=&quot;P2&quot;, ...)
+程序：检查权限；若写入策略要求确认，则等待确认后执行
+工具：返回 task_id=&quot;T7&quot;，保存成功
+模型：给出结果，并附上任务标识
+</code></pre>
+<p>观察这里的依赖关系：找到多个项目，改变了后续动作；用户补充信息，又改变了可用状态。<strong>工具结果进入下一次模型输入，循环才拥有反馈。</strong></p>
+<p>这也解释了为什么仅给模型一份工具清单还不够：你的程序还必须接住工具请求、执行并回传结果。循环可以跨多次请求或用户交互，不必塞进一个不停运行的进程。</p><div class="stage" data-widget="agentTrace"></div></div></section>
+<section class="lesson" data-title="4. 最小循环长什么样" data-short="4. 最小循环长什么样" data-badge="CONCEPT" data-time="3 min" data-level="Beginner" data-sub="停止与暂停条件由程序落实。"><aside class="side-src" hidden><div class="s-text"><p>以录音转写生成待办为例，观察系统如何从回答走向执行。</p></div><div class="s-key">停止与暂停条件由程序落实。</div><ul class="s-learn"><li>能用自己的话解释本节机制</li></ul></aside><div class="prose"><p>下面是 Python 风格的教学伪代码，用来展示职责分工，不能直接当作某个 SDK 的代码运行：</p>
+<pre><code class="language-python">state = initial_state(user_goal)
+
+for step in range(MAX_STEPS):
+    check_time_and_cost_budget()
+    decision = model_decide(state, allowed_tools)
+
+    if decision.kind == &quot;final&quot;:
+        return decision.answer
+
+    if decision.kind == &quot;ask_user&quot;:
+        return pause_and_request_input(state, decision.question)
+
+    call = validate_tool_call(decision)
+    require_permission_if_needed(call)
+    result = execute_with_timeout(call)
+    state = append_call_and_result(state, call, result)
+
+return stopped_result(&quot;达到步数上限&quot;, state)
+</code></pre>
+<p>实际系统还需要处理模型调用失败、格式无效、工具异常和多工具调用；这些会在后续逐步实现。现在先记住四件事：</p>
+<ol>
+<li>每次决策都要有足够的<strong>当前状态</strong>。</li>
+<li>工具结果必须回到状态中，否则模型无法根据结果调整。</li>
+<li><strong>停止条件</strong>由程序落实，不能只靠提示词请求模型「适时结束」。</li>
+<li>暂停、失败、预算耗尽也是合法结果，应明确反馈，而不是伪装成功。</li>
+</ol>
+<p><code>MAX_STEPS</code> 只能限制步数，不能保证总时长或总费用；单次调用也可能很慢。上线时还需要超时、令牌或费用预算，以及对失败状态的处理。</p></div></section>
+<section class="lesson" data-title="5. 从一个可核验的小任务开始" data-short="5. 从一个可核验的小任务开始" data-badge="CONCEPT" data-time="3 min" data-level="Beginner" data-sub="用可核验的成功标准约束任务。"><aside class="side-src" hidden><div class="s-text"><p>以录音转写生成待办为例，观察系统如何从回答走向执行。</p></div><div class="s-key">用可核验的成功标准约束任务。</div><ul class="s-learn"><li>能用自己的话解释本节机制</li></ul></aside><div class="prose"><p>本课后续可围绕「把一段文本中的待办整理到本地任务文件」构建最小项目：先结构化提取，再加入查询与去重工具，最后增加评测和持久化。示例只是课程起点，技术栈和项目可根据你的反馈调整。</p>
+<p>一个可验证的成功标准可以是：给定转写和已有任务，输出正确的新增待办；重复输入不会重复写入；输入有歧义时保留待确认状态。</p>
+<p>这里有个值得持续追问的问题：哪些步骤应写死，哪些决策值得交给模型？Agent 开发既包括搭建循环，也包括缩小循环里需要模型判断的范围。</p></div></section>
+<section class="lesson" data-title="作答与反馈" data-short="作答与反馈" data-badge="PRACTICE" data-time="15 min" data-level="Beginner" data-sub="用答案暴露理解，交给导师调整下一课。"><aside class="side-src" hidden><div class="s-text"><p>请先独立作答，再决定是否回看教材。</p></div><div class="s-key">作答提供掌握证据，阅读进度只是浏览记录。</div><ul class="s-learn"><li>完成三道题并说明困惑</li></ul></aside><div class="prose"><form id="learning-feedback"><p>答案自动保存在当前浏览器。完成后提交给导师分析；提交不代表已经掌握。</p><fieldset><legend>思考题 1</legend><p>「每天读取固定目录的转写 → 提取待办 → 人工确认 → 保存」需要 Agent 吗？如果增加「项目不明确时自行检索，仍不确定就询问用户」，你的判断会如何变化？请说明控制权在哪里。</p><label for="answer-1">你的答案</label><textarea id="answer-1" name="q1" rows="7" required maxlength="12000"></textarea><label for="confidence-1">答题信心</label><select id="confidence-1" name="confidence1"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-1">作答过程</label><select id="help-1" name="help1"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><fieldset><legend>思考题 2</legend><p>工具保存失败并返回超时，模型却回答「已保存」。你会检查运行轨迹中的哪些证据？直接重试可能造成什么问题？</p><label for="answer-2">你的答案</label><textarea id="answer-2" name="q2" rows="7" required maxlength="12000"></textarea><label for="confidence-2">答题信心</label><select id="confidence-2" name="confidence2"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-2">作答过程</label><select id="help-2" name="help2"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><fieldset><legend>思考题 3</legend><p>请画出一个你想做的 Agent 循环，写出目标、两个工具、工具结果如何影响下一步，以及至少两个由程序落实的停止或暂停条件。</p><label for="answer-3">你的答案</label><textarea id="answer-3" name="q3" rows="7" required maxlength="12000"></textarea><label for="confidence-3">答题信心</label><select id="confidence-3" name="confidence3"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-3">作答过程</label><select id="help-3" name="help3"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><label for="feedback-text">困惑、技术栈与课程调整建议</label><textarea id="feedback-text" name="feedback" rows="5" maxlength="12000"></textarea><label for="issue-repo">反馈仓库（owner/repo）</label><input id="issue-repo" name="repo" placeholder="owner/repo" autocomplete="off"><p>点击后进入 GitHub，请检查正文再发布。答案会对该仓库有访问权限的人可见。</p><p id="draft-status" role="status" aria-live="polite"></p><div class="feedback-actions"><button type="submit" class="btn go">生成反馈 Issue</button><button type="button" id="download-feedback" class="btn">下载反馈 JSON</button><button type="button" id="new-submission" class="btn">开始一次新作答</button></div><a id="issue-link" hidden target="_blank" rel="noopener noreferrer">前往 GitHub 发布反馈</a><p id="submission-status" role="status" aria-live="polite"></p></form></div></section>
