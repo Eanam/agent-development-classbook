@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the first BloomTutor lesson into Classbook. Requires Markdown (requirements.txt)."""
+"""Build the registered course lessons into Classbook. Requires Markdown (requirements.txt)."""
 from pathlib import Path
 import hashlib, html, json, re, subprocess, sys
 import markdown
@@ -30,5 +30,51 @@ folder=SITE/unit['folder'];(folder/'content.html').write_text('\n'.join(sections
 meta={'schema_version':1,'course_id':'agent-development','lesson_id':'01','content_version':version,'questions':[{'id':f'q{i}','prompt':q} for i,q in enumerate(questions,1)]}
 (folder/'lesson-meta.js').write_text('window.LESSON_META = '+json.dumps(meta,ensure_ascii=False)+';\n')
 (SITE/'home.html').write_text('''<section class="prose" style="max-width:850px;margin:40px auto;padding:24px"><p>AGENT DEVELOPMENT · BLOOMTUTOR × CLASSBOOK</p><h1>从回答走向执行</h1><p>先理解模型、工具与运行时如何配合，再构建自己的 Agent。</p><p>当前开放第一课，预计阅读 15 分钟。完成三道思考题后，将答案和困惑提交给导师，再调整下一课。</p><p><a class="btn go" href="01.%20从回答到执行/index.html">开始第一课 →</a> <a href="01.%20从回答到执行/index.html#s6">继续作答</a></p><h2>学习方法</h2><ol><li>阅读五个小节，逐步观察工具反馈轨迹。</li><li>独立作答并记录信心，答案保存在当前浏览器。</li><li>提交 GitHub Issue，回到 Codex 同步反馈。</li></ol><p>侧栏进度表示浏览过的页面，不表示已通过掌握评估。</p><h2>课程来源</h2><p>教材由 BloomTutor 按学习目标生成，源文件为 Agent开发/01.md。网页基于 Classbook 开源引擎；互动轨迹与反馈组件为本地扩展。</p></section>''')
+# Keep the existing first-lesson paths and form names so saved drafts survive.
+# Additional lessons use the same trusted-source renderer and legacy feedback fields.
+course = json.loads((ROOT / 'course.json').read_text())
+for lesson in course['lessons']:
+ if lesson['id'] == '01':
+  continue
+ src = (ROOT / lesson['source']).read_text()
+ lid = lesson['id']
+ heading = src.splitlines()[0].removeprefix('# ')
+ name = heading.split(' · ', 1)[-1]
+ target = SITE / lid
+ target.mkdir(exist_ok=True)
+ body = src.split('## 思考题', 1)[0]
+ blocks = re.split(r'^#{2,3} ', body, flags=re.M)[1:]
+ rendered = []
+ for block in blocks:
+  title, text = block.split('\n', 1)
+  if not text.strip():
+   continue
+  rendered.append(f'<section class="lesson" data-title="{html.escape(title, quote=True)}" data-short="{html.escape(title, quote=True)}" data-badge="CONCEPT" data-time="" data-level="" data-sub="{html.escape(title, quote=True)}"><div class="prose">{markdown.markdown(text, extensions=["tables", "fenced_code"])}</div></section>')
+ qs = re.findall(r'^\d+\. (.+)$', src.split('## 思考题', 1)[1].split('## 你的反馈', 1)[0], re.M)
+ assert qs, f'No questions in {lid}'
+ # Reuse the existing, tested field names and controls; replace only fieldsets.
+ fields = []
+ for i, question in enumerate(qs, 1):
+  template = re.search(r'<fieldset>.*?</fieldset>', form, re.S).group()
+  template = template.replace(html.escape(questions[0]), html.escape(question))
+  template = template.replace('思考题 1', f'思考题 {i}')
+  for prefix in ['answer-', 'confidence-', 'help-', 'q', 'confidence', 'help']:
+   template = template.replace(f'{prefix}1"', f'{prefix}{i}"')
+  fields.append(template)
+ new_form = re.sub(r'<fieldset>.*</fieldset>', lambda _: ''.join(fields), form, flags=re.S)
+ rendered.append('<section class="lesson" data-title="作答与反馈" data-short="作答与反馈" data-badge="PRACTICE" data-time="" data-level="" data-sub="独立作答，由导师评估"><div class="prose">' + new_form + '</div></section>')
+ (target / 'content.html').write_text('\n'.join(rendered))
+ (target / 'widgets.js').write_text('// No additional widgets for this lesson.\n')
+ meta2 = {'schema_version': 1, 'course_id': course['course_id'], 'lesson_id': lid, 'content_version': hashlib.sha256(src.encode()).hexdigest()[:16], 'questions': [{'id': f'q{i}', 'prompt': q} for i, q in enumerate(qs, 1)]}
+ (target / 'lesson-meta.js').write_text('window.LESSON_META = ' + json.dumps(meta2, ensure_ascii=False) + ';\n')
+ cfg['units'] = [u for u in cfg['units'] if u['id'] != lid]
+ cfg['units'].append({'id': lid, 'name': name, 'part': '', 'color': '#477a60', 'status': 'ready', 'folder': lid, 'blurb': 'PR 审查、工具协议与反馈循环'})
+cfg['subtitle'] = '从运行机制到工具调用'
+cfg['description'] = '学习 Agent 控制权、工具协议与反馈循环，独立作答并提交学习反馈。'
+(SITE / 'classbook.json').write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n')
+home = (SITE / 'home.html').read_text()
+home = home.replace('当前开放第一课，预计阅读 15 分钟。完成三道思考题后，将答案和困惑提交给导师，再调整下一课。', '当前开放两课：第 01 课理解运行机制，第 02 课围绕 PR 审查学习工具协议与反馈循环。完成思考题后提交给导师评估。')
+home += '<section class="prose" style="max-width:850px;margin:24px auto;padding:24px"><h2>第 02 课</h2><p>先复盘上一课，再学习 PR 审查的工具协议、反馈路径与超时处理。</p><a class="btn go" href="02/index.html">学习第二课 →</a></section>'
+(SITE / 'home.html').write_text(home)
 subprocess.run([sys.executable,str(SITE/'build.py')],check=True)
 print('Content version:',version)

@@ -1,7 +1,7 @@
 {
   "title": "Agent 开发",
-  "subtitle": "从回答到执行 · 首课互动版",
-  "description": "理解控制权、工具反馈和受控循环，完成首课思考题并提交学习反馈。",
+  "subtitle": "从运行机制到工具调用",
+  "description": "学习 Agent 控制权、工具协议与反馈循环，独立作答并提交学习反馈。",
   "brand": [
     "Agent",
     "学习手册"
@@ -25,6 +25,15 @@
       "status": "ready",
       "folder": "01. 从回答到执行",
       "blurb": "控制权、工具反馈、受控循环与首课作答"
+    },
+    {
+      "id": "02",
+      "name": "用 PR 审查看懂工具协议与反馈循环",
+      "part": "",
+      "color": "#477a60",
+      "status": "ready",
+      "folder": "02",
+      "blurb": "PR 审查、工具协议与反馈循环"
     }
   ]
 }

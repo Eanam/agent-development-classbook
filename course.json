@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "course_id": "agent-development",
+  "title": "Agent 开发",
+  "language": "zh-CN",
+  "site_dir": "workbench-site",
+  "feedback_repo": "Eanam/agent-development-classbook",
+  "learner": "Eanam",
+  "lessons": [
+    {
+      "id": "01",
+      "source": "01.md",
+      "interaction": {
+        "after": "3. 用一段轨迹看清反馈",
+        "widget": "agentTrace",
+        "script": "interactives/01.js"
+      }
+    },
+    {
+      "id": "02",
+      "source": "02.md"
+    }
+  ]
+}

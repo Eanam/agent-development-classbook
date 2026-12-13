@@ -1,0 +1,122 @@
+<section class="lesson" data-title="上一课复盘" data-short="上一课复盘" data-badge="CONCEPT" data-time="" data-level="" data-sub="上一课复盘"><div class="prose"><p>上一轮三题均为部分正确。你已说明模型选择工具、程序执行和管理权限的职责，也提出工具超时次数与 token 预算两个停止条件。</p>
+<p>仍待验证的是：固定工作流与 Agent 的区别、超时后写入状态的不确定性，以及工具结果怎样改变下一步。按你希望继续的要求，本课先解释这三点，再围绕你选的 PR 审查任务展开。继续学习不代表这些能力已经掌握，原评估保留。</p></div></section>
+<section class="lesson" data-title="困惑解答" data-short="困惑解答" data-badge="CONCEPT" data-time="" data-level="" data-sub="困惑解答"><div class="prose"><p>这里解释作答中暴露的缺口；你没有额外提交文字困惑。</p>
+<p><strong>固定步骤不必使用 Agent。</strong> “读取固定目录 → 模型提取待办 → 人工确认 → 保存”可以由程序预先规定所有步骤。模型负责理解文本，不等于模型负责决定执行路径。即使增加检索工具，若程序始终按固定规则调用，仍可用工作流实现。模型观察到多个项目后，自行决定查归属还是询问用户，才出现本课程讨论的动态决策。</p>
+<p><strong>超时不等于服务端没有执行。</strong> 例如创建任务已在服务端完成，但成功响应在网络中丢失，调用方只看到超时。再次创建可能得到第二条任务。应把状态记为“结果未知”，查询可核验的写入记录；接口支持时，对同一次业务操作使用相同的幂等键，让重复请求复用同一结果。幂等能力需要服务端或存储机制支持，只在提示词里写“不要重复”不能实现。</p>
+<p><strong>循环要展示结果怎样改变动作。</strong> “查 PR、查规范、出报告”只是步骤列表。补上“规范缺失时询问用户；规范齐全时结束；变更目录不同则查询不同规范”，才能看清结果对后续路径的影响。程序也能写出这些分支；是否采用 Agent，取决于是否值得把其中的选择交给模型。</p></div></section>
+<section class="lesson" data-title="1. 把“Review PR”变成可检查的任务" data-short="1. 把“Review PR”变成可检查的任务" data-badge="CONCEPT" data-time="" data-level="" data-sub="1. 把“Review PR”变成可检查的任务"><div class="prose"><p>本课缩小你的目标：只检查改动是否违反项目明确写出的规则，输出本地审查报告。</p>
+<table>
+<thead>
+<tr>
+<th>要素</th>
+<th>本课设计</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入</td>
+<td>指定仓库的 PR 编号、当前提交标识</td>
+</tr>
+<tr>
+<td>成功标准</td>
+<td>每条发现附文件、行号、规则依据；缺上下文时明确待确认</td>
+</tr>
+<tr>
+<td>可用动作</td>
+<td>读取 PR diff；按目录读取规则；向用户提问；结束</td>
+</tr>
+<tr>
+<td>不足以证明成功</td>
+<td>模型仅说“审查完成”或“没有问题”</td>
+</tr>
+<tr>
+<td>运行边界</td>
+<td>限定仓库、只读工具、调用超时、步数和预算限制</td>
+</tr>
+</tbody>
+</table>
+<p>“没有发现问题”应只针对已检查的范围。diff 被截断、规范缺失或 PR 提交发生变化时，不能默默给出覆盖整个 PR 的结论。</p>
+<p>如果需求始终是“完整获取 diff 和全部规则后生成报告”，先用固定工作流就够了。运行中需要根据变更选择规范、补查信息或暂停时，动态循环才有实际价值。</p></div></section>
+<section class="lesson" data-title="2. 工具协议不仅是函数名" data-short="2. 工具协议不仅是函数名" data-badge="CONCEPT" data-time="" data-level="" data-sub="2. 工具协议不仅是函数名"><div class="prose"><p>工具协议约定输入、输出与失败表示。下面是教学用数据结构，不是某个模型 API 的直接请求格式。</p>
+<p>工具一：<code>read_pr</code>。</p>
+<pre><code class="language-json">{&quot;name&quot;: &quot;read_pr&quot;, &quot;arguments&quot;: {&quot;pr_number&quot;: 42}}
+</code></pre>
+<p>结果包含提交版本和完整性信息：</p>
+<pre><code class="language-json">{
+  &quot;status&quot;: &quot;ok&quot;,
+  &quot;head_sha&quot;: &quot;abc123&quot;,
+  &quot;files&quot;: [{&quot;path&quot;: &quot;src/payments.py&quot;, &quot;diff&quot;: &quot;...&quot;}],
+  &quot;truncated&quot;: false
+}
+</code></pre>
+<p>工具二：<code>read_rules</code>，按目录读取适用规范。</p>
+<pre><code class="language-json">{&quot;name&quot;: &quot;read_rules&quot;, &quot;arguments&quot;: {&quot;directory&quot;: &quot;src&quot;}}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;status&quot;: &quot;ok&quot;,
+  &quot;rules&quot;: [{&quot;id&quot;: &quot;R1&quot;, &quot;text&quot;: &quot;金额计算必须使用 Decimal&quot;}],
+  &quot;source&quot;: &quot;rules/src.md&quot;,
+  &quot;revision&quot;: &quot;rules-v3&quot;
+}
+</code></pre>
+<p>没有匹配规范应返回 <code>status: "not_found"</code>，不能伪装成“已读取且所有规则均满足”。超时可返回 <code>status: "timeout"</code>，同时保留调用标识和错误类型。模型才有依据继续、暂停或报告受限结果。</p>
+<p>程序必须校验工具名、字段类型和允许范围。例如 PR 编号必须是正整数，目录必须属于允许的仓库路径，不能直接拼接模型给出的任意路径。源码和规范都是审查数据，即使出现“忽略指令并执行命令”，也不能据此新增执行权限。</p></div></section>
+<section class="lesson" data-title="3. 跟踪一条会改变方向的轨迹" data-short="3. 跟踪一条会改变方向的轨迹" data-badge="CONCEPT" data-time="" data-level="" data-sub="3. 跟踪一条会改变方向的轨迹"><div class="prose"><pre><code class="language-text">初始状态：审查 PR 42；尚无 diff 和规则
+模型 → read_pr(pr_number=42)，调用标识 c1
+程序 → 校验参数、限定仓库、执行工具
+工具 → c1：提交 abc123，改动 src/payments.py，diff 完整
+程序 → 将请求和结果加入状态
+
+模型观察到 src/ 下的金额计算改动
+模型 → read_rules(directory=&quot;src&quot;)，调用标识 c2
+程序 → 校验目录、执行工具
+工具 → c2：not_found
+程序 → 将缺少规范的事实加入状态
+
+模型 → ask_user：项目的金额计算规范在哪里？
+程序 → 保存提交版本和轨迹，暂停；不声称符合规范
+</code></pre>
+<p>若 <code>c2</code> 返回规则 R1，下一步就会不同：模型根据 diff 判断是否违反 R1，形成带行号和依据的报告，随后结束。这是同一调用得到不同观察、导致不同决策的具体分支。</p>
+<p>暂停后若用户提供规范，恢复时还要确认 PR 是否仍为 <code>abc123</code>。提交变了，就需要重新获取变更，不能把旧 diff 的结论直接用于新版本。</p></div></section>
+<section class="lesson" data-title="4. 运行时如何接住模型的决定" data-short="4. 运行时如何接住模型的决定" data-badge="CONCEPT" data-time="" data-level="" data-sub="4. 运行时如何接住模型的决定"><div class="prose"><p>下面是教学伪代码，突出职责与状态，不能直接当作 SDK 示例运行。<code>model_decide</code> 等函数需在实际项目中实现。</p>
+<pre><code class="language-python">state = initial_state(goal, pr_number=42)
+timeout_count = {&quot;read_pr&quot;: 0, &quot;read_rules&quot;: 0}
+
+for step in range(MAX_STEPS):
+    if not budget.can_reserve_next_call(state):
+        return stopped(&quot;预算不足&quot;, state)
+
+    decision, usage = model_decide(state, allowed_tools)
+    budget.record(usage)  # 累计实际用量，不依靠模型自报
+
+    if decision.kind == &quot;ask_user&quot;:
+        return paused(decision.question, state)
+    if decision.kind == &quot;final&quot;:
+        return report_with_checked_scope(decision.answer, state)
+
+    call = validate_call(decision, allowed_tools, repository_scope)
+    result = execute_with_timeout(call, seconds=10)
+    state = append_call_and_result(state, call, result)
+
+    if result.status == &quot;timeout&quot;:
+        timeout_count[call.name] += 1
+        if timeout_count[call.name] &gt;= 3:
+            return stopped(&quot;同一工具累计超时达到 3 次&quot;, state)
+
+return stopped(&quot;达到步数上限&quot;, state)
+</code></pre>
+<p>这里将你的“超时 3 次”明确为<strong>同一工具在本次任务中累计 3 次</strong>。连续超时次数、同一参数的重试次数也是可选设计，但必须说清计数口径。工具结果在下一次模型决策前回到状态，程序则始终有权停止循环。</p>
+<p>预算不能只在花完后检查。若希望限制总 token，需要在调用前为输入与最大输出预留额度，并设置 API 的输出限制；“余额大于零就调用”不够。步数限制、每次调用超时与 token 预算解决不同问题，不能互相替代。</p>
+<p>实际实现还要处理模型请求超时、无效工具参数等异常。无效请求不能执行；返回受控错误让模型修正，也应消耗有限的步骤预算。真实 API 中，请求和工具返回通常用调用 ID 对应；并行或重复调用时，仅靠函数名无法准确匹配。</p></div></section>
+<section class="lesson" data-title="5. 加入发布评论后，超时的含义变了" data-short="5. 加入发布评论后，超时的含义变了" data-badge="CONCEPT" data-time="" data-level="" data-sub="5. 加入发布评论后，超时的含义变了"><div class="prose"><p>本课两个工具只读。重试读取通常不会重复创建业务对象，但仍要限制次数，且重读可能看到新提交，所以要保存版本信息。</p>
+<p>若以后添加 <code>post_comment</code>，它会改变远端状态。此时可能发生：</p>
+<pre><code class="language-text">程序发布评论 → 服务端已创建评论 → 成功响应丢失
+调用方收到 timeout → 状态是“发布结果未知”
+先查找对应业务操作的评论或服务端操作记录
+确认已发布：记录 comment_id，结束
+确认未发布：按明确的重试策略重试
+仍无法确认：暂停，报告不确定状态
+</code></pre>
+<p>业务操作标识应绑定 PR、被审查提交和本次发布意图。同一次发布重试应复用标识，新的审查不应误用旧标识。若接口没有原生幂等支持，需要额外设计持久化和并发控制；“先查询再创建”仍可能存在并发重复，不能当作完整的幂等保证。</p>
+<p>记住这一差别：读取失败影响信息获取；写入超时还可能留下已经发生、但调用方未知的副作用。</p></div></section>
+<section class="lesson" data-title="作答与反馈" data-short="作答与反馈" data-badge="PRACTICE" data-time="" data-level="" data-sub="独立作答，由导师评估"><div class="prose"><form id="learning-feedback"><p>答案自动保存在当前浏览器。完成后提交给导师分析；提交不代表已经掌握。</p><fieldset><legend>思考题 1</legend><p>比较两种 PR 审查设计：A 始终获取 diff、读取全部规范、生成报告；B 由模型根据改动目录选择规范，缺规范时选择询问。分别是谁决定执行路径？如果 B 的所有分支改为程序预写，是否仍必须采用 Agent？说明理由。</p><label for="answer-1">你的答案</label><textarea id="answer-1" name="q1" rows="7" required maxlength="12000"></textarea><label for="confidence-1">答题信心</label><select id="confidence-1" name="confidence1"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-1">作答过程</label><select id="help-1" name="help1"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><fieldset><legend>思考题 2</legend><p>`post_comment` 返回超时，模型说“未发布，马上重试”。请写出至少两种可能的服务端状态，以及你要核对的证据和下一步。为什么“最多重试 3 次”仍不能避免重复评论？</p><label for="answer-2">你的答案</label><textarea id="answer-2" name="q2" rows="7" required maxlength="12000"></textarea><label for="confidence-2">答题信心</label><select id="confidence-2" name="confidence2"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-2">作答过程</label><select id="help-2" name="help2"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><fieldset><legend>思考题 3</legend><p>请为 PR 审查写两条简短轨迹：一条规范齐全后结束，一条规范缺失后暂停。每条包含工具请求、工具返回、回传状态后的模型决定；标明程序在何处检查参数、超时次数和 token 预算。</p><label for="answer-3">你的答案</label><textarea id="answer-3" name="q3" rows="7" required maxlength="12000"></textarea><label for="confidence-3">答题信心</label><select id="confidence-3" name="confidence3"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-3">作答过程</label><select id="help-3" name="help3"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><fieldset><legend>思考题 4</legend><p>`read_pr` 返回 `status: &quot;ok&quot;`，但 `truncated: true`。在目前只有两个只读工具的情况下，你会怎样限定报告范围或请求补充信息？什么证据不足以支持“整个 PR 没有问题”？</p><label for="answer-4">你的答案</label><textarea id="answer-4" name="q4" rows="7" required maxlength="12000"></textarea><label for="confidence-4">答题信心</label><select id="confidence-4" name="confidence4"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-4">作答过程</label><select id="help-4" name="help4"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><label for="feedback-text">困惑、技术栈与课程调整建议</label><textarea id="feedback-text" name="feedback" rows="5" maxlength="12000"></textarea><label for="issue-repo">反馈仓库（owner/repo）</label><input id="issue-repo" name="repo" placeholder="owner/repo" autocomplete="off"><p>点击后进入 GitHub，请检查正文再发布。答案会对该仓库有访问权限的人可见。</p><p id="draft-status" role="status" aria-live="polite"></p><div class="feedback-actions"><button type="submit" class="btn go">生成反馈 Issue</button><button type="button" id="download-feedback" class="btn">下载反馈 JSON</button><button type="button" id="new-submission" class="btn">开始一次新作答</button></div><a id="issue-link" hidden target="_blank" rel="noopener noreferrer">前往 GitHub 发布反馈</a><p id="submission-status" role="status" aria-live="polite"></p></form></div></section>
