@@ -34,6 +34,15 @@
       "status": "ready",
       "folder": "02",
       "blurb": "PR 审查、工具协议与反馈循环"
+    },
+    {
+      "id": "03",
+      "name": "用 Node.js 搭出 PR 审查 Agent 的第一个模块",
+      "part": "",
+      "color": "#477a60",
+      "status": "ready",
+      "folder": "03",
+      "blurb": "PR 审查、工具协议与反馈循环"
     }
   ]
 }

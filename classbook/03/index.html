@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>03. 用 Node.js 搭出 PR 审查 Agent 的第一个模块 · Agent 开发</title>
+<meta name="description" content="学习 Agent 控制权、工具协议与反馈循环，独立作答并提交学习反馈。"><meta property="og:title" content="03. 用 Node.js 搭出 PR 审查 Agent 的第一个模块 · Agent 开发"><meta property="og:description" content="学习 Agent 控制权、工具协议与反馈循环，独立作答并提交学习反馈。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='7' y='5' width='26' height='30' rx='4' fill='%23cfe3b2' stroke='%231d1b18' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/css/feedback.css">
+<link rel="stylesheet" href="../assets/css/style.css">
+<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("eanam-agent-development-v1.theme"))||"light"}catch(e){}</script>
+</head>
+<body data-unit="03" data-root="../">
+<header class="topbar">
+  <button class="iconbtn burger" data-act="burger" aria-label="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <a class="brand" href="../index.html"><svg viewBox="0 0 40 40"><rect x="7" y="6" width="26" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/>
+<path d="M12 6v30" stroke="currentColor" stroke-width="2.2"/><circle cx="23" cy="17" r="5" fill="var(--green)" stroke="currentColor" stroke-width="2"/>
+<path d="M17 27h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="33" cy="7" r="3" fill="var(--c-orange)" stroke="currentColor" stroke-width="1.5"/></svg><span>Agent <mark>学习手册</mark></span></a>
+  <nav class="tabs"><a class="tab on" data-view="learn" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5.5C5 4 8.5 4 12 6c3.5-2 7-2 10-.5V19c-3-1.5-6.5-1.5-10 .5-3.5-2-7-2-10-.5z"/><path d="M12 6v13.5"/></svg><span>Learn</span></a><a class="tab" data-view="practice" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Practice</span></a><a class="tab" data-view="code" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 8.5h19M7 13l-2 2 2 2M11 17h5"/></svg><span>Code Lab</span></a><a class="tab" data-view="sheet" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg><span>Cheatsheet</span></a></nav>
+  <div class="search" data-act="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Search lessons &amp; formulas…</span><kbd>Ctrl K</kbd></div>
+  <div class="topkeys"><span class="stepk"><span class="kbd">←</span><span class="kbd">→</span> step ·</span> hover symbols</div>
+  <button class="iconbtn" data-act="theme" aria-label="dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+  <div class="credit"><div class="av">✦</div><div>open classbook<b>Agent 开发</b></div></div>
+</header>
+<div class="layout">
+  <aside class="sidebar"><nav class="tree"></nav><div class="progress"></div></aside>
+  <main class="main">
+    <div class="stepper learnonly"><div class="stepper-h">IN THIS UNIT <small id="stepper-n"></small></div><div class="dots"></div></div>
+    <div class="card">
+      <div class="crumbs"><span>03. 用 Node.js 搭出 PR 审查 Agent 的第一个模块</span><span class="sep">/</span><span id="crumb-sub"></span></div>
+      <div class="learnonly">
+        <div class="titlebar"><h1 id="title"></h1>
+          <div class="badges"><span class="badge y" id="b-time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> </span><span class="badge g" id="b-level"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="15" width="3.2" height="6" rx="1"/><rect x="8.5" y="11" width="3.2" height="10" rx="1"/><rect x="14" y="7" width="3.2" height="14" rx="1"/><rect x="19.5" y="3" width="2.5" height="18" rx="1" opacity=".35"/></svg> </span><span class="badge p" id="b-steps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg> </span></div>
+        </div>
+        <p class="subtitle" id="subtitle"></p>
+        <section class="lesson" data-title="上一课复盘" data-short="上一课复盘" data-badge="CONCEPT" data-time="" data-level="" data-sub="上一课复盘"><div class="prose"><p>你已区分固定工作流和模型动态选择，也能指出规范缺失应触发询问。写入超时的答案提出先暂停、请用户确认；还需记住，盲目重试三次不能避免重复副作用。结果仍不确定时，只能依靠服务端幂等保障安全重试，否则继续暂停。</p>
+<p>本课进入你提出的 Node.js 小模块路线。尚未验证的预算和等待边界会直接放进代码观察，不要求先把全部理论答对。</p></div></section>
+<section class="lesson" data-title="1. 先让控制循环可运行" data-short="1. 先让控制循环可运行" data-badge="CONCEPT" data-time="" data-level="" data-sub="1. 先让控制循环可运行"><div class="prose"><p>代码位于 <code>examples/pr-review-agent/src/main.js</code>，要求 Node.js 18 或以上，只使用内置功能。它用确定性假模型代替真实模型 API，用模拟的只读工具代替 GitHub。这样我们先看清运行时职责，不把网络凭证和模型配置混进第一个模块。</p>
+<p>在课程目录运行：</p>
+<pre><code class="language-sh">node examples/pr-review-agent/src/main.js complete
+node examples/pr-review-agent/src/main.js missing
+node examples/pr-review-agent/src/main.js timeout
+</code></pre>
+<p><code>complete</code> 会读取 PR、读取规范并生成模拟流程摘要；<code>missing</code> 会在规范不存在时返回 <code>paused</code> 和问题；<code>timeout</code> 会对只读的 <code>read_rules</code> 连续计时，达到三次后由程序停止。输出 JSON 中的 <code>state</code> 是本次执行状态，不是长期记忆。</p></div></section>
+<section class="lesson" data-title="2. 模型提议，程序把关" data-short="2. 模型提议，程序把关" data-badge="CONCEPT" data-time="" data-level="" data-sub="2. 模型提议，程序把关"><div class="prose"><p><code>decide(state, scenario)</code> 是本课的假模型。它看当前状态并提出下一步：读 PR、读规范、询问用户或结束。真正接入模型时，这个函数会换成 API 调用；外围运行时仍负责执行边界。</p>
+<p><code>validateCall</code> 检查工具名和参数范围。即使模型提出 <code>read_rules("../../secrets")</code>，程序也会拒绝执行。工具返回的 <code>not_found</code> 或 <code>timeout</code> 会写回 <code>state</code>，下一轮决策才能依据结果改变路径。</p>
+<p>这个例子里，PR 编号与目录来自受限演示值。接入真实 PR 时，还要校验仓库身份、权限和提交版本；模型输出不能直接变成任意 API 请求。</p></div></section>
+<section class="lesson" data-title="3. 预算检查和工具超时是两种边界" data-short="3. 预算检查和工具超时是两种边界" data-badge="CONCEPT" data-time="" data-level="" data-sub="3. 预算检查和工具超时是两种边界"><div class="prose"><p>每轮在调用模型前先预留预算。示例用 <code>reservedTokens</code> 表示最大预留量；接入模型 API 后，应按请求上下文和最大输出额度预留，并在响应后用 API 的实际 usage 校正。不能等用量已经超出预算才检查。</p>
+<p>工具调用由 <code>withTimeout</code> 限时。超时按工具名累计，第三次后程序停止。这里演示的是只读工具，因此有限重试不会重复创建评论；它仍可能浪费时间，也可能读到更新后的数据。</p>
+<p><code>post_comment</code> 是写操作，不能照搬这个重试策略。超时应记为“结果未知”。只有服务端用同一个业务操作 ID 提供幂等保证，才可安全重试；否则查询仍无法确认时应暂停，并让用户或运维人员处理。</p></div></section>
+<section class="lesson" data-title="4. 暂停是把控制权交还给调用方" data-short="4. 暂停是把控制权交还给调用方" data-badge="CONCEPT" data-time="" data-level="" data-sub="4. 暂停是把控制权交还给调用方"><div class="prose"><p>当假模型返回 <code>ask_user</code>，运行时返回 <code>status: "paused"</code> 和问题。真实应用应先保存 PR 提交版本、工具轨迹与待问问题，再把问题交给 UI。用户输入后，应用恢复状态并在下一次模型调用前重新检查预算。</p>
+<p>等待用户的计时器属于会话策略：到时可以保留暂停状态或结束会话。它不代表工具调用失败，也不能推断评论没有创建。用户回复后仍需确认原 PR 提交版本没有变化，再继续审查。</p>
+<p>本模块暂不实现真实模型、GitHub API、持久化恢复和用户界面；它负责把下一步要替换的接口和必须保留的边界显式展示出来。</p></div></section>
+<section class="lesson" data-title="作答与反馈" data-short="作答与反馈" data-badge="PRACTICE" data-time="" data-level="" data-sub="独立作答，由导师评估"><div class="prose"><form id="learning-feedback"><p>答案自动保存在当前浏览器。完成后提交给导师分析；提交不代表已经掌握。</p><fieldset><legend>思考题 1</legend><p>分别运行 `complete` 和 `missing`。从 `state` 指出哪一个工具结果让路径发生变化，以及模型与程序各自做了什么决定。</p><label for="answer-1">你的答案</label><textarea id="answer-1" name="q1" rows="7" required maxlength="12000"></textarea><label for="confidence-1">答题信心</label><select id="confidence-1" name="confidence1"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-1">作答过程</label><select id="help-1" name="help1"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><fieldset><legend>思考题 2</legend><p>运行 `timeout`。哪部分累计超时并最终停止？为什么可以对这里的 `read_rules` 有界重试，却不能把同样的策略直接用于 `post_comment`？</p><label for="answer-2">你的答案</label><textarea id="answer-2" name="q2" rows="7" required maxlength="12000"></textarea><label for="confidence-2">答题信心</label><select id="confidence-2" name="confidence2"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-2">作答过程</label><select id="help-2" name="help2"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><fieldset><legend>思考题 3</legend><p>预算检查为什么放在 `decide` 之前？若用户等待超时，系统应该如何记录会话状态？这能否说明写入工具没有执行？</p><label for="answer-3">你的答案</label><textarea id="answer-3" name="q3" rows="7" required maxlength="12000"></textarea><label for="confidence-3">答题信心</label><select id="confidence-3" name="confidence3"><option value="unsure">不确定</option><option value="partial">部分理解</option><option value="confident">有信心</option></select><label for="help-3">作答过程</label><select id="help-3" name="help3"><option value="independent">独立作答</option><option value="notes">参考教材或提示</option><option value="solution">看过答案后修改</option></select></fieldset><label for="feedback-text">困惑、技术栈与课程调整建议</label><textarea id="feedback-text" name="feedback" rows="5" maxlength="12000"></textarea><label for="issue-repo">反馈仓库（owner/repo）</label><input id="issue-repo" name="repo" placeholder="owner/repo" autocomplete="off"><p>点击后进入 GitHub，请检查正文再发布。答案会对该仓库有访问权限的人可见。</p><p id="draft-status" role="status" aria-live="polite"></p><div class="feedback-actions"><button type="submit" class="btn go">生成反馈 Issue</button><button type="button" id="download-feedback" class="btn">下载反馈 JSON</button><button type="button" id="new-submission" class="btn">开始一次新作答</button></div><a id="issue-link" hidden target="_blank" rel="noopener noreferrer">前往 GitHub 发布反馈</a><p id="submission-status" role="status" aria-live="polite"></p></form></div></section>
+      </div>
+      <div class="view v-practice"><h1 style="margin:6px 0 2px">Practice</h1><p class="subtitle">Every exercise and quick check of this unit in one place. Numbers are checked to about 1%; fractions like 1/3 are accepted.</p></div>
+      <div class="view v-code"><h1 style="margin:6px 0 2px">Code Lab</h1><p class="subtitle">Every Python snippet of this unit. Full, tested files are in the <code>code</code> folder next to this page.</p></div>
+      <div class="view v-sheet"><h1 style="margin:6px 0 2px">Cheatsheet</h1><p class="subtitle">All the formulas and definitions of this unit. Hover any symbol for its name, meaning and code.</p></div>
+    </div>
+  </main>
+  <aside class="right learnonly">
+    <div class="rcard">
+      <div class="rtop"><span id="r-step"></span><span class="badge" id="r-badge"></span></div>
+      <h2 id="r-title"></h2>
+      <div id="r-body"></div>
+      <div class="keyidea" id="r-key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3c.5 4 2 5.5 6 6-4 .5-5.5 2-6 6-.5-4-2-5.5-6-6 4-.5 5.5-2 6-6zM18.5 15.5c.2 1.6.9 2.3 2.5 2.5-1.6.2-2.3.9-2.5 2.5-.2-1.6-.9-2.3-2.5-2.5 1.6-.2 2.3-.9 2.5-2.5z"/></svg><b>KEY IDEA</b><span id="r-key-t"></span></div>
+      <div class="navbtns"><button class="btn back" id="r-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Back</button><button class="btn next" id="r-next"><span id="r-next-t">Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+    </div>
+    <div class="rcard"><div class="rtop">YOU'LL LEARN</div><ul class="learn" id="r-learn"></ul></div>
+  </aside>
+</div>
+<script src="../assets/katex/katex.min.js"></script>
+<script src="../assets/katex/auto-render.min.js"></script>
+<script src="../assets/js/course.js"></script>
+<script src="../assets/js/plot.js"></script>
+<script src="../assets/js/symbols-common.js"></script>
+<script src="widgets.js"></script>
+<script src="../assets/js/app.js"></script>
+<script src="../feedback-config.js"></script>
+<script src="lesson-meta.js"></script>
+<script src="../assets/js/feedback.js"></script>
+</body></html>

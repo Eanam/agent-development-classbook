@@ -1,0 +1,8 @@
+{
+  "name": "pr-review-agent-first-module",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "node src/main.js"
+  }
+}

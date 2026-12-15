@@ -78,3 +78,11 @@ home += '<section class="prose" style="max-width:850px;margin:24px auto;padding:
 (SITE / 'home.html').write_text(home)
 subprocess.run([sys.executable,str(SITE/'build.py')],check=True)
 print('Content version:',version)
+
+# Derive the home lesson list from the registered units.
+home = (SITE / 'home.html').read_text()
+home = home[:home.index('<h2>第 02 课</h2>')].rsplit('<section', 1)[0] if '<h2>第 02 课</h2>' in home else home
+home = home.replace('当前开放两课：第 01 课理解运行机制，第 02 课围绕 PR 审查学习工具协议与反馈循环。', f'当前开放 {len(course["lessons"])} 课，包含运行机制、工具协议与 Node.js 模拟运行时实践。')
+links = ''.join(f'<li><a href="{html.escape(u["folder"], quote=True)}/index.html">{html.escape(u["id"])} · {html.escape(u["name"])}</a></li>' for u in cfg['units'])
+(SITE / 'home.html').write_text(home + '<section class="prose" style="max-width:850px;margin:24px auto;padding:24px"><h2>课程目录</h2><ol>' + links + '</ol></section>')
+subprocess.run([sys.executable, str(SITE / 'build.py')], check=True)
